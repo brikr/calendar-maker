@@ -1,0 +1,42 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+
+# Tooling caches
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# App work dirs and outputs
+.calmaker/
+output/
+
+# Local test media (never commit videos)
+samples/
+*.mp4
+*.mkv
+*.avi
+*.mov
+*.webm
+*.m4v
+# ...except tiny generated test fixtures
+!tests/fixtures/**
+
+# Downloaded model weights
+models/
+*.pt
+*.pth
+*.safetensors
+
+# Personal agent instructions
+CLAUDE.local.md
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
