@@ -4,6 +4,8 @@ import json
 from itertools import pairwise
 from pathlib import Path
 
+import numpy as np
+
 from calendar_maker.config import Config
 from calendar_maker.pipeline import export, filter, probe, sample, score, select
 from calendar_maker.report import write_report
@@ -55,6 +57,52 @@ def test_filter_rejects_black_shot(scenes_wd: WorkDir, cfg: Config) -> None:
     black = {c.id for c in s.candidates if 4.0 <= c.t < 5.0}
     assert set(f.rejected) == black
     assert set(f.rejected.values()) == {"too dark"}
+
+
+def test_text_detection(cfg: Config) -> None:
+    from PIL import Image, ImageDraw
+
+    from calendar_maker.pipeline.filter import looks_like_text
+    from calendar_maker.scorers.metrics import measure
+
+    # Rows of small grey names on black, like a scrolling credits list.
+    img = Image.new("RGB", (512, 214), "black")
+    draw = ImageDraw.Draw(img)
+    names = "John Smith * Jane Doe * Peter Jackson * Mary Clark * Ian Holm"
+    for y in range(4, 214, 12):
+        draw.text((8, y), names, fill=(170, 170, 170))
+    assert looks_like_text(measure(np.asarray(img)), cfg.filter)
+
+    # A dark but photographic frame (soft gradient with a bright blob) is not text.
+    yy, xx = np.mgrid[0:214, 0:512]
+    dark = np.exp(-((xx - 256) ** 2 + (yy - 107) ** 2) / 2000.0) * 220
+    frame = np.repeat(dark[..., None], 3, axis=2).astype(np.uint8)
+    assert not looks_like_text(measure(frame), cfg.filter)
+
+
+def test_only_sustained_text_is_rejected(cfg: Config) -> None:
+    from calendar_maker.pipeline.filter import sustained_text
+    from calendar_maker.pipeline.sample import Candidate
+    from calendar_maker.scorers.metrics import FrameMetrics
+
+    def frame(i: int, text: bool) -> Candidate:
+        metrics = FrameMetrics(
+            brightness=40,
+            contrast=50,
+            sharpness=8000 if text else 300,
+            colorfulness=20,
+            dark_fraction=0.75 if text else 0.2,
+            bright_fraction=0.01,
+            clipped_fraction=0.1,
+        )
+        return Candidate(id=i, t=i / 2, shot=0, file="", cut_score=0, metrics=metrics)
+
+    # At 2 fps: footage, a 10 s on-screen terminal (kept), footage, then 60 s of
+    # credits with a 4 s blank in the middle (the blank doesn't split the run).
+    pattern = [False] * 40 + [True] * 20 + [False] * 40 + [True] * 50 + [False] * 8 + [True] * 70
+    cands = [frame(i, text) for i, text in enumerate(pattern)]
+    rejected = set(sustained_text(cands, cfg.filter))
+    assert rejected == {c.id for c in cands[100:] if pattern[c.id]}
 
 
 def test_stage_cache(scenes_wd: WorkDir, cfg: Config) -> None:

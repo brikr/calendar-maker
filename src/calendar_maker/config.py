@@ -51,10 +51,19 @@ class FilterConfig(_Section):
     """Minimum luma standard deviation; rejects fades and washed-out frames."""
     min_sharpness: float = 12.0
     """Minimum variance of the Laplacian at candidate resolution."""
-    text_dark_fraction: float = 0.85
-    """Frames this dark overall with a little bright detail look like credits/title cards."""
-    text_bright_fraction: float = 0.003
-    text_max_colorfulness: float = 12.0
+    text_dark_fraction: float = 0.6
+    text_min_sharpness: float = 2000.0
+    """Frames at least `text_dark_fraction` dark *and* this sharp are text on black:
+    credits, title cards, on-screen terminals. Crisp glyph edges push the Laplacian
+    variance far above anything photographic. On LOTR and Matrix Reloaded, credits
+    measured ~3000-10000 (of any text colour), while no dark film frame exceeded
+    ~1000. The sharpness scale depends on `sample.width`."""
+    text_min_run_seconds: float = 30.0
+    """Text-like frames are only rejected in runs at least this long, so credits and
+    title sequences go but brief in-film text (e.g. a hacking scene's terminal,
+    ~15 s) stays in the running. Credits measured from ~45 s to 25 min."""
+    text_max_gap_seconds: float = 10.0
+    """Longest gap between text-like frames that still counts as the same run."""
 
 
 class ScoreConfig(_Section):
