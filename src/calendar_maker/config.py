@@ -97,7 +97,7 @@ class SelectConfig(_Section):
     max_similarity: float = Field(default=0.92, ge=0, le=1)
     """Candidates whose CLIP cosine similarity to a pick exceeds this are duplicates,
     however far apart in the movie they are."""
-    nearby_similarity: float = Field(default=0.78, ge=0, le=1)
+    nearby_similarity: float = Field(default=0.72, ge=0, le=1)
     """The stricter duplicate threshold for candidates right next to a pick. It relaxes
     towards `max_similarity` with time distance, so one beat of a scene (e.g. several
     close-ups of the same character in the same room) yields one frame, while that

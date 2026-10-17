@@ -56,7 +56,7 @@ def test_similar_frames_blocked_only_when_close_in_time() -> None:
     times = np.array([0.0, 30.0, 1200.0])
     picked, blocked = _choose([0.9, 0.8, 0.7], SelectConfig(count=3), embeddings=emb, times=times)
     assert sorted(picked) == [0, 2]
-    assert blocked[1].startswith("same beat as #0 (similarity 0.85 > 0.81 at 30 s")
+    assert blocked[1].startswith("same beat as #0 (similarity 0.85 > 0.76 at 30 s")
 
 
 def test_similarity_flip_point() -> None:

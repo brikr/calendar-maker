@@ -57,7 +57,7 @@ the highest `(1 - diversity) × score − diversity × (max CLIP similarity to f
 already picked)`. It then blocks candidates that the new pick makes ineligible:
 
 - too similar: CLIP cosine similarity above a threshold that depends on time
-  distance. It is `nearby_similarity` (0.78) right next to the pick and relaxes
+  distance. It is `nearby_similarity` (0.72) right next to the pick and relaxes
   exponentially (time constant `nearby_seconds`, 120 s) towards `max_similarity`
   (0.92). One beat of a scene, such as a run of close-ups of the same character in a
   dialogue, then yields one frame, while that character can still be picked again
