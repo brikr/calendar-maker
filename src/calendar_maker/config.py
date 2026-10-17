@@ -95,7 +95,17 @@ class SelectConfig(_Section):
     diversity: float = Field(default=0.3, ge=0, le=1)
     """MMR trade-off: 0 ranks purely by score, 1 purely by novelty."""
     max_similarity: float = Field(default=0.92, ge=0, le=1)
-    """Candidates whose CLIP cosine similarity to a pick exceeds this are duplicates."""
+    """Candidates whose CLIP cosine similarity to a pick exceeds this are duplicates,
+    however far apart in the movie they are."""
+    nearby_similarity: float = Field(default=0.78, ge=0, le=1)
+    """The stricter duplicate threshold for candidates right next to a pick. It relaxes
+    towards `max_similarity` with time distance, so one beat of a scene (e.g. several
+    close-ups of the same character in the same room) yields one frame, while that
+    character can still be picked again later in the film. For reference, random frame
+    pairs from a feature film sit around 0.7."""
+    nearby_seconds: float = Field(default=120.0, gt=0)
+    """Time constant of that relaxation: at this distance from a pick, the threshold
+    has moved ~63% of the way from `nearby_similarity` to `max_similarity`."""
     weights: dict[str, float] = {
         "aesthetic": 0.6,
         "sharpness": 0.15,

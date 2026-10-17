@@ -48,6 +48,17 @@ def test_near_duplicates_are_blocked() -> None:
     assert blocked[1] == "near-duplicate of #0"
 
 
+def test_similar_frames_blocked_only_when_close_in_time() -> None:
+    # Three frames at similarity ~0.85: duplicates of the pick when 30 s away, but
+    # allowed back 20 minutes later.
+    emb = np.array([[1, 0], [0.85, 0.527], [0.85, -0.527]], dtype=np.float32)
+    emb /= np.linalg.norm(emb, axis=1, keepdims=True)
+    times = np.array([0.0, 30.0, 1200.0])
+    picked, blocked = _choose([0.9, 0.8, 0.7], SelectConfig(count=3), embeddings=emb, times=times)
+    assert sorted(picked) == [0, 2]
+    assert blocked[1] == "same beat as #0"
+
+
 def test_spacing_and_scene_cap() -> None:
     times = np.array([0.0, 1.0, 50.0, 60.0, 70.0])
     scenes = np.array([0, 0, 1, 1, 1])

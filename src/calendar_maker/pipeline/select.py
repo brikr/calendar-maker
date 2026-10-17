@@ -1,7 +1,8 @@
 """select: choose frames by count (best N) or threshold (all good), with diversity rules.
 
 Diversity rules shared by both modes: per-scene caps, minimum time spacing, and
-de-duplication by CLIP embedding similarity (MMR).
+de-duplication by CLIP embedding similarity (MMR). The similarity threshold is
+time-aware: strict near a pick, relaxing to `max_similarity` further away.
 
 Selection is greedy maximal marginal relevance: each step takes the eligible
 candidate maximising `(1 - diversity) * score - diversity * max_similarity_to_picks`,
@@ -132,10 +133,19 @@ def choose(
 
         sims = embeddings @ embeddings[i]
         max_sim = np.maximum(max_sim, sims)
+        dt = np.abs(times - times[i])
         block(sims > sel.max_similarity, f"near-duplicate of #{i}")
-        block(np.abs(times - times[i]) < sel.min_spacing_seconds, f"too close in time to #{i}")
+        block(sims > similarity_limit(dt, sel), f"same beat as #{i}")
+        block(dt < sel.min_spacing_seconds, f"too close in time to #{i}")
         scene = int(scenes[i])
         per_scene[scene] = per_scene.get(scene, 0) + 1
         if per_scene[scene] >= sel.max_per_scene:
             block(scenes == scene, f"scene {scene} already has {sel.max_per_scene}")
     return picked, blocked
+
+
+def similarity_limit(dt: np.ndarray, sel: SelectConfig) -> np.ndarray:
+    """Duplicate threshold for candidates `dt` seconds from a pick: `nearby_similarity`
+    at dt=0, decaying exponentially towards `max_similarity`."""
+    gap = sel.max_similarity - sel.nearby_similarity
+    return sel.max_similarity - gap * np.exp(-dt / sel.nearby_seconds)
