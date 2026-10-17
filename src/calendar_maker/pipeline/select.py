@@ -13,7 +13,7 @@ blocked is kept for the debug report.
 from __future__ import annotations
 
 import numpy as np
-from pydantic import BaseModel
+from pydantic import BaseModel, PrivateAttr
 
 from calendar_maker.config import Config, SelectConfig
 from calendar_maker.pipeline import filter as filter_stage
@@ -48,10 +48,24 @@ class SelectResult(BaseModel):
     """Chosen frames in movie order."""
     blocked: dict[int, str]
     """Candidate id -> why a diversity rule blocked it."""
+    _pick_order: dict[int, int] | None = PrivateAttr(default=None)
 
     @property
     def shortfall(self) -> int:
         return max(0, (self.requested or 0) - len(self.picks))
+
+    def status(self, candidate_id: int, filt: FilterResult) -> tuple[str, str]:
+        """(status, reason) for a candidate: status is "pick", "rejected" (by the
+        filter), "blocked" (by a diversity rule) or "unused"."""
+        if self._pick_order is None:
+            self._pick_order = {p.id: p.order for p in self.picks}
+        if candidate_id in self._pick_order:
+            return "pick", f"pick #{self._pick_order[candidate_id]}"
+        if candidate_id in filt.rejected:
+            return "rejected", filt.rejected[candidate_id]
+        if candidate_id in self.blocked:
+            return "blocked", self.blocked[candidate_id]
+        return "unused", "not reached"
 
 
 def run(wd: WorkDir, cfg: Config) -> SelectResult:
@@ -113,10 +127,13 @@ def choose(
     alive = eligible.copy()
     blocked: dict[int, str] = {}
 
-    def block(mask: np.ndarray, reason: str) -> None:
-        for i in np.flatnonzero(mask & alive):
-            blocked[int(i)] = reason
+    def block(mask: np.ndarray, reason: str = "") -> list[int]:
+        """Make `mask` ineligible; returns the newly blocked indices."""
+        new = [int(j) for j in np.flatnonzero(mask & alive)]
+        for j in new:
+            blocked[j] = reason
         alive[mask] = False
+        return new
 
     if sel.count is None:
         block(scores < sel.min_score, f"below min score {sel.min_score}")
@@ -134,8 +151,14 @@ def choose(
         sims = embeddings @ embeddings[i]
         max_sim = np.maximum(max_sim, sims)
         dt = np.abs(times - times[i])
-        block(sims > sel.max_similarity, f"near-duplicate of #{i}")
-        block(sims > similarity_limit(dt, sel), f"same beat as #{i}")
+        sim_limit = similarity_limit(dt, sel)
+        for j in block(sims > sel.max_similarity):
+            blocked[j] = f"near-duplicate of #{i} (similarity {sims[j]:.2f})"
+        for j in block(sims > sim_limit):
+            blocked[j] = (
+                f"same beat as #{i} (similarity {sims[j]:.2f} > {sim_limit[j]:.2f} "
+                f"at {dt[j]:.0f} s)"
+            )
         block(dt < sel.min_spacing_seconds, f"too close in time to #{i}")
         shot = int(shots[i])
         per_shot[shot] = per_shot.get(shot, 0) + 1

@@ -32,18 +32,10 @@ def write_report(wd: WorkDir, cfg: Config) -> Path:
     filt, _ = wd.require(filter_stage.STAGE, FilterResult)
     scores, _ = wd.require(score_stage.STAGE, ScoreResult)
     selection, _ = wd.require(select_stage.STAGE, SelectResult)
-    picks = {p.id: p.order for p in selection.picks}
     scorer_names = list(scores.scorers)
     rows = []
     for c in sample.candidates:
-        if c.id in picks:
-            status, reason = "pick", f"pick #{picks[c.id]}"
-        elif c.id in filt.rejected:
-            status, reason = "rejected", filt.rejected[c.id]
-        elif c.id in selection.blocked:
-            status, reason = "blocked", selection.blocked[c.id]
-        else:
-            status, reason = "unused", "not reached"
+        status, reason = selection.status(c.id, filt)
         rows.append(
             {
                 "id": c.id,

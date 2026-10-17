@@ -197,6 +197,82 @@ def export(video: VideoArg, config: ConfigOpt = None, force: ForceOpt = False) -
 
 
 @app.command()
+def similarity(
+    video: VideoArg,
+    frames: Annotated[
+        list[str], typer.Argument(help="Frame ids from the report, e.g. 3231 or #3231.")
+    ],
+    top: Annotated[
+        int, typer.Option(help="With one frame, how many of the most similar picks to show.")
+    ] = 5,
+    config: ConfigOpt = None,
+) -> None:
+    """Show how similar frames are and whether selection treats them as duplicates.
+
+    Pass two or more frame ids to compare every pair, or one id to compare it with
+    its most similar picks. Thresholds use the current config, so you can see what a
+    setting would do before re-running select.
+    """
+    try:
+        ids = [int(f.removeprefix("#")) for f in frames]
+    except ValueError as e:
+        raise typer.BadParameter("frame ids must be numbers like 3231 or #3231") from e
+    cfg, wd = _setup(video, config)
+    _guard(lambda: _print_similarity(wd, cfg, ids, top))
+
+
+def _print_similarity(wd: WorkDir, cfg: Config, ids: list[int], top: int) -> None:
+    from rich.table import Table
+
+    from calendar_maker.progress import console
+    from calendar_maker.similarity import compare
+
+    result = compare(wd, cfg, ids, top)
+
+    def fmt_t(t: float) -> str:
+        s = int(t)
+        return f"{s // 3600}:{s // 60 % 60:02d}:{s % 60:02d}"
+
+    frames = Table(box=None, pad_edge=False)
+    for col in ("frame", "time", "shot", "score", "last select"):
+        frames.add_column(col)
+    for f in result.frames.values():
+        score = f"{f.score:.3f}" if f.score is not None else "-"
+        frames.add_row(f"#{f.id}", fmt_t(f.t), str(f.shot), score, f.status)
+    console.print(frames)
+    console.print()
+
+    colors = {"near-duplicate": "red", "same beat": "yellow", "distinct": "green"}
+    pairs = Table(box=None, pad_edge=False)
+    columns = ("pair", "similarity", "apart", "threshold", "verdict", "to flip it")
+    for col in columns:
+        pairs.add_column(col)
+    for p in result.pairs:
+        if p.flip_at is None:
+            flip = "-"
+        elif p.verdict == "distinct":
+            flip = f"nearby_similarity < {p.flip_at:.3f}"
+        else:
+            flip = f"nearby_similarity > {p.flip_at:.3f}"
+        pairs.add_row(
+            f"#{p.a} ~ #{p.b}",
+            f"{p.similarity:.3f}",
+            f"{p.seconds_apart:.0f} s",
+            f"{p.threshold:.3f}",
+            f"[{colors[p.verdict]}]{p.verdict}[/]",
+            flip,
+        )
+    console.print(pairs)
+    sel = cfg.select
+    console.print(
+        f"\nthreshold = {sel.nearby_similarity} (nearby_similarity) at 0 s, relaxing to "
+        f"{sel.max_similarity} (max_similarity) with time constant {sel.nearby_seconds:g} s "
+        "(nearby_seconds)",
+        style="dim",
+    )
+
+
+@app.command()
 def doctor() -> None:
     """Check that ffmpeg and the GPU stack are available."""
     ok = True

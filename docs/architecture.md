@@ -115,6 +115,7 @@ Picks are stored and exported in movie order.
 | `calendar-maker analyze VIDEO` | Runs probe, sample and score, and caches the results |
 | `calendar-maker select VIDEO [-n N \| --all-good \| --min-score X]` | Filters and selects from the cached analysis, and writes the report. Re-runs analysis stages only if their settings changed |
 | `calendar-maker export VIDEO` | Writes the last selection at full resolution |
+| `calendar-maker similarity VIDEO ID [ID...]` | Compares frames (report ids) the way the duplicate rules do, under the current config. One id compares against its most similar picks |
 | `calendar-maker doctor` | Checks ffmpeg (including HDR filters) and the GPU stack |
 
 `analyze`, `run` and `export` take `--force` to ignore the cache. Every command except

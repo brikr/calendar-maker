@@ -102,6 +102,29 @@ def test_pipeline_end_to_end(no_models: Config) -> None:
         assert img.size == (640, wd.load("probe", probe.ProbeResult).crop.h)  # type: ignore[union-attr]
 
 
+def test_similarity_compare(no_models: Config) -> None:
+    from calendar_maker.similarity import compare
+
+    cfg = no_models
+    wd = WorkDir(cfg.work_dir, SCENES)
+    probe.run(SCENES, wd, cfg)
+    sample.run(SCENES, wd, cfg)
+    score.run(wd, cfg)
+    filter.run(wd, cfg)
+    result = select.run(wd, cfg)
+
+    # Consecutive samples of the static SMPTE bars shot are duplicates.
+    pair = compare(wd, cfg, [11, 12]).pairs[0]
+    assert (pair.a, pair.b, pair.seconds_apart) == (11, 12, 0.5)
+    assert pair.similarity > 0.99 and pair.verdict == "near-duplicate"
+
+    # A single id is compared against its most similar picks.
+    nearest = compare(wd, cfg, [0], top=2)
+    assert len(nearest.pairs) == 2
+    assert {p.b for p in nearest.pairs} <= {p.id for p in result.picks}
+    assert nearest.frames[nearest.pairs[0].b].status.startswith("pick #")
+
+
 def test_rescoring_reuses_embeddings(no_models: Config) -> None:
     cfg = no_models
     wd = WorkDir(cfg.work_dir, SCENES)

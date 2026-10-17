@@ -4,7 +4,7 @@ import numpy as np
 
 from calendar_maker.config import SelectConfig
 from calendar_maker.pipeline.score import ScoreResult, ScorerOutput
-from calendar_maker.pipeline.select import choose, combine
+from calendar_maker.pipeline.select import choose, combine, similarity_limit
 
 
 def _orthogonal(n: int) -> np.ndarray:
@@ -45,7 +45,7 @@ def test_near_duplicates_are_blocked() -> None:
     emb /= np.linalg.norm(emb, axis=1, keepdims=True)
     picked, blocked = _choose([0.9, 0.85, 0.3], SelectConfig(count=3), embeddings=emb)
     assert picked == [0, 2]
-    assert blocked[1] == "near-duplicate of #0"
+    assert blocked[1].startswith("near-duplicate of #0 (similarity 0.99")
 
 
 def test_similar_frames_blocked_only_when_close_in_time() -> None:
@@ -56,7 +56,19 @@ def test_similar_frames_blocked_only_when_close_in_time() -> None:
     times = np.array([0.0, 30.0, 1200.0])
     picked, blocked = _choose([0.9, 0.8, 0.7], SelectConfig(count=3), embeddings=emb, times=times)
     assert sorted(picked) == [0, 2]
-    assert blocked[1] == "same beat as #0"
+    assert blocked[1].startswith("same beat as #0 (similarity 0.85 > 0.81 at 30 s")
+
+
+def test_similarity_flip_point() -> None:
+    from calendar_maker.similarity import _pair
+
+    sel = SelectConfig()
+    p = _pair(0, 1, sim=0.85, dt=30.0, sel=sel)
+    assert p.verdict == "same beat" and p.flip_at is not None
+    # At the flip value the threshold lands exactly on the pair's similarity.
+    flipped = sel.model_copy(update={"nearby_similarity": p.flip_at})
+    np.testing.assert_allclose(similarity_limit(np.array(30.0), flipped), 0.85, atol=1e-9)
+    assert _pair(0, 1, sim=0.95, dt=30.0, sel=sel).flip_at is None
 
 
 def test_spacing_and_shot_cap() -> None:

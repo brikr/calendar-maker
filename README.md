@@ -66,6 +66,17 @@ weights = { aesthetic = 0.7, sharpness = 0.1, exposure = 0.1, colorfulness = 0.1
 Each stage only re-runs when its own settings change. For example, editing
 `[filter]` or `[select]` never re-decodes or re-scores.
 
+To tune de-duplication, compare frames by the ids shown in the report:
+
+```bash
+uv run calendar-maker similarity movie.mkv 3231 3246   # every pair of these frames
+uv run calendar-maker similarity movie.mkv 3298        # its most similar picks
+```
+
+This prints each pair's CLIP similarity, how far apart the frames are, and the
+duplicate threshold at that distance under your current config. It also shows the
+`nearby_similarity` value that would flip the verdict.
+
 ## How it works
 
 ```
