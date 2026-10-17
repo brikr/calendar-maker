@@ -1,6 +1,6 @@
 """select: choose frames by count (best N) or threshold (all good), with diversity rules.
 
-Diversity rules shared by both modes: per-scene caps, minimum time spacing, and
+Diversity rules shared by both modes: per-shot caps, minimum time spacing, and
 de-duplication by CLIP embedding similarity (MMR). The similarity threshold is
 time-aware: strict near a pick, relaxing to `max_similarity` further away.
 
@@ -31,7 +31,7 @@ VERSION = 1
 class Pick(BaseModel):
     id: int
     t: float
-    scene: int
+    shot: int
     score: float
     order: int
     """1 for the first frame chosen, 2 for the second, and so on."""
@@ -68,13 +68,13 @@ def run(wd: WorkDir, cfg: Config) -> SelectResult:
     picked, blocked = choose(
         combined,
         times=np.array([c.t for c in cands]),
-        scenes=np.array([c.scene for c in cands]),
+        shots=np.array([c.shot for c in cands]),
         embeddings=load_embeddings(wd),
         eligible=eligible,
         sel=sel,
     )
     picks = [
-        Pick(id=i, t=cands[i].t, scene=cands[i].scene, score=float(combined[i]), order=n + 1)
+        Pick(id=i, t=cands[i].t, shot=cands[i].shot, score=float(combined[i]), order=n + 1)
         for n, i in enumerate(picked)
     ]
     picks.sort(key=lambda p: p.t)
@@ -104,7 +104,7 @@ def choose(
     scores: np.ndarray,
     *,
     times: np.ndarray,
-    scenes: np.ndarray,
+    shots: np.ndarray,
     embeddings: np.ndarray,
     eligible: np.ndarray,
     sel: SelectConfig,
@@ -123,7 +123,7 @@ def choose(
     limit = sel.count if sel.count is not None else len(scores)
 
     max_sim = np.zeros(len(scores), dtype=np.float32)
-    per_scene: dict[int, int] = {}
+    per_shot: dict[int, int] = {}
     picked: list[int] = []
     while len(picked) < limit and alive.any():
         mmr = (1 - sel.diversity) * scores - sel.diversity * max_sim
@@ -137,10 +137,10 @@ def choose(
         block(sims > sel.max_similarity, f"near-duplicate of #{i}")
         block(sims > similarity_limit(dt, sel), f"same beat as #{i}")
         block(dt < sel.min_spacing_seconds, f"too close in time to #{i}")
-        scene = int(scenes[i])
-        per_scene[scene] = per_scene.get(scene, 0) + 1
-        if per_scene[scene] >= sel.max_per_scene:
-            block(scenes == scene, f"scene {scene} already has {sel.max_per_scene}")
+        shot = int(shots[i])
+        per_shot[shot] = per_shot.get(shot, 0) + 1
+        if per_shot[shot] >= sel.max_per_shot:
+            block(shots == shot, f"shot {shot} already has {sel.max_per_shot}")
     return picked, blocked
 
 

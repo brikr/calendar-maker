@@ -1,9 +1,9 @@
-"""sample: decode low-res candidate frames in one pass and group them into scenes.
+"""sample: decode low-res candidate frames in one pass and group them into shots.
 
 The movie is decoded once by ffmpeg at `sample.fps`, already cropped, scaled and
 tone-mapped. Every sampled frame becomes a candidate: it's saved as a JPEG and its
 cheap image metrics are measured while it's in memory. A jump in colour histogram
-between consecutive samples starts a new scene. Detecting cuts on the sampled frames
+between consecutive samples starts a new shot. Detecting cuts on the sampled frames
 rather than on every frame keeps this to a single cheap decode, at the cost of
 placing cuts only to the nearest sample.
 """
@@ -37,11 +37,11 @@ class Candidate(BaseModel):
     id: int
     t: float
     """Seconds from the start of the movie."""
-    scene: int
+    shot: int
     file: str
     """Path relative to the work dir."""
     cut_score: float
-    """Histogram distance to the previous sample; high values started a new scene."""
+    """Histogram distance to the previous sample; high values started a new shot."""
     metrics: FrameMetrics
 
 
@@ -49,7 +49,7 @@ class SampleResult(BaseModel):
     width: int
     height: int
     fps: float
-    scenes: int
+    shots: int
     candidates: list[Candidate]
 
 
@@ -89,7 +89,7 @@ def _sample(video: Path, wd: WorkDir, cfg: Config, probe: ProbeResult) -> Sample
     candidates: list[Candidate] = []
     metrics: list[Future[FrameMetrics]] = []
     prev_hist: np.ndarray | None = None
-    scene = 0
+    shot = 0
     expected = int(probe.duration * sc.fps) + 1
     with (
         ThreadPoolExecutor(max_workers=4) as pool,
@@ -106,14 +106,14 @@ def _sample(video: Path, wd: WorkDir, cfg: Config, probe: ProbeResult) -> Sample
             if prev_hist is not None:
                 cut = float(cv2.compareHist(prev_hist, hist, cv2.HISTCMP_BHATTACHARYYA))
                 if cut > sc.cut_threshold:
-                    scene += 1
+                    shot += 1
             prev_hist = hist
 
             rel = f"{FRAMES_DIR}/{i:06d}.jpg"
             metrics.append(pool.submit(save_and_measure, frame, wd.path(rel)))
             candidates.append(
                 Candidate.model_construct(
-                    id=i, t=round(i / sc.fps, 3), scene=scene, file=rel, cut_score=cut
+                    id=i, t=round(i / sc.fps, 3), shot=shot, file=rel, cut_score=cut
                 )
             )
             # Wait on stragglers so a fast decoder can't queue unbounded frames in memory.
@@ -126,5 +126,5 @@ def _sample(video: Path, wd: WorkDir, cfg: Config, probe: ProbeResult) -> Sample
     if not candidates:
         raise RuntimeError(f"ffmpeg decoded no frames from {video}")
     return SampleResult(
-        width=size[0], height=size[1], fps=sc.fps, scenes=scene + 1, candidates=candidates
+        width=size[0], height=size[1], fps=sc.fps, shots=shot + 1, candidates=candidates
     )

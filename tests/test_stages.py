@@ -28,12 +28,12 @@ def test_probe_flags_hdr(cfg: Config) -> None:
     assert p.color.transfer == "smpte2084"
 
 
-def test_sample_finds_scene_cuts(scenes_wd: WorkDir, cfg: Config) -> None:
+def test_sample_finds_shot_cuts(scenes_wd: WorkDir, cfg: Config) -> None:
     probe.run(SCENES, scenes_wd, cfg)
     s = sample.run(SCENES, scenes_wd, cfg)
     assert len(s.candidates) == 22  # 11 s at 2 fps
-    assert s.scenes == 5
-    starts = [c.t for prev, c in pairwise(s.candidates) if c.scene != prev.scene]
+    assert s.shots == 5
+    starts = [c.t for prev, c in pairwise(s.candidates) if c.shot != prev.shot]
     assert starts == [2.0, 4.0, 5.0, 8.0]
     assert all(scenes_wd.path(c.file).is_file() for c in s.candidates)
     # Letterbox is cropped before scaling, so frames keep the picture's aspect ratio.
@@ -85,7 +85,7 @@ def test_pipeline_end_to_end(no_models: Config) -> None:
     filter.run(wd, cfg)
     result = select.run(wd, cfg)
     assert len(result.picks) == 3
-    assert len({p.scene for p in result.picks}) == 3
+    assert len({p.shot for p in result.picks}) == 3
     assert [p.t for p in result.picks] == sorted(p.t for p in result.picks)
 
     report = write_report(wd, cfg)

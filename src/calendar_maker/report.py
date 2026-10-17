@@ -48,7 +48,7 @@ def write_report(wd: WorkDir, cfg: Config) -> Path:
             {
                 "id": c.id,
                 "t": c.t,
-                "scene": c.scene,
+                "shot": c.shot,
                 "file": c.file,
                 "score": selection.combined[c.id],
                 "scores": [round(scores.scorers[n].values[c.id], 3) for n in scorer_names],
@@ -66,7 +66,7 @@ def write_report(wd: WorkDir, cfg: Config) -> Path:
         + (" HDR" if probe.hdr else ""),
         "crop": probe.crop.model_dump(),
         "candidates": len(sample.candidates),
-        "scenes": sample.scenes,
+        "shots": sample.shots,
         "rejected": dict(reject_counts.most_common()),
         "picks": len(selection.picks),
         "mode": selection.mode,
@@ -190,7 +190,7 @@ const stat = (label, value, cls) => {
   stats.append(d);
 };
 stat("candidates", S.candidates);
-stat("scenes", S.scenes);
+stat("shots", S.shots);
 stat("picked", S.picks);
 if (S.shortfall) stat("short of the requested count", S.shortfall, "warn");
 for (const [reason, n] of Object.entries(S.rejected)) stat(`rejected: ${reason}`, n);
@@ -221,7 +221,7 @@ function card(r) {
   a.append(el("img", { src: r.file, loading: "lazy", alt: `frame at ${fmtT(r.t)}` }));
   const body = el("div", { class: "body" });
   const head = el("div", { class: "row" });
-  head.append(el("span", {}, `${fmtT(r.t)} · scene ${r.scene} · #${r.id}`),
+  head.append(el("span", {}, `${fmtT(r.t)} · shot ${r.shot} · #${r.id}`),
               el("span", { class: "score" }, r.score.toFixed(3)));
   body.append(head, el("div", { class: "reason" }, r.reason));
   const bars = el("div", { class: "bars" });

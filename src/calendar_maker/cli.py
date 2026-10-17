@@ -110,7 +110,7 @@ def _analyze(video: Path, wd: WorkDir, cfg: Config, force: bool) -> None:
     for warning in p.warnings:
         console.print(f"[yellow]warning:[/] {warning}")
     s = sample.run(video, wd, cfg, force=force)
-    console.print(f"{len(s.candidates)} candidates in {s.scenes} scenes")
+    console.print(f"{len(s.candidates)} candidates in {s.shots} shots")
     score.run(wd, cfg, force=force)
 
 

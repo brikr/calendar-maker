@@ -15,7 +15,7 @@ def _choose(scores: list[float], sel: SelectConfig, **overrides: np.ndarray):
     n = len(scores)
     args = {
         "times": np.arange(n, dtype=float) * 10,
-        "scenes": np.arange(n),
+        "shots": np.arange(n),
         "embeddings": _orthogonal(n),
         "eligible": np.ones(n, dtype=bool),
     }
@@ -59,14 +59,14 @@ def test_similar_frames_blocked_only_when_close_in_time() -> None:
     assert blocked[1] == "same beat as #0"
 
 
-def test_spacing_and_scene_cap() -> None:
+def test_spacing_and_shot_cap() -> None:
     times = np.array([0.0, 1.0, 50.0, 60.0, 70.0])
-    scenes = np.array([0, 0, 1, 1, 1])
-    sel = SelectConfig(count=5, min_spacing_seconds=5, max_per_scene=2, diversity=0)
-    picked, blocked = _choose([0.9, 0.8, 0.7, 0.6, 0.5], sel, times=times, scenes=scenes)
+    shots = np.array([0, 0, 1, 1, 1])
+    sel = SelectConfig(count=5, min_spacing_seconds=5, max_per_shot=2, diversity=0)
+    picked, blocked = _choose([0.9, 0.8, 0.7, 0.6, 0.5], sel, times=times, shots=shots)
     assert sorted(picked) == [0, 2, 3]
     assert blocked[1] == "too close in time to #0"
-    assert blocked[4] == "scene 1 already has 2"
+    assert blocked[4] == "shot 1 already has 2"
 
 
 def test_diversity_prefers_novel_frames() -> None:

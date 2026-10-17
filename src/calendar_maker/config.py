@@ -41,7 +41,7 @@ class SampleConfig(_Section):
     """ffmpeg `tonemap` algorithm used to bring HDR sources down to SDR."""
     cut_threshold: float = Field(default=0.35, ge=0, le=1)
     """Bhattacharyya distance between consecutive samples' HSV histograms that starts a
-    new scene."""
+    new shot."""
 
 
 class FilterConfig(_Section):
@@ -90,7 +90,7 @@ class SelectConfig(_Section):
 
     count: int | None = Field(default=365, ge=1)
     min_score: float = 0.5
-    max_per_scene: int = Field(default=2, ge=1)
+    max_per_shot: int = Field(default=2, ge=1)
     min_spacing_seconds: float = Field(default=2.0, ge=0)
     diversity: float = Field(default=0.3, ge=0, le=1)
     """MMR trade-off: 0 ranks purely by score, 1 purely by novelty."""

@@ -16,7 +16,7 @@ without touching the GPU, and the report can show scores for rejected frames.
 | Stage | Module | What it does | Main libraries |
 |---|---|---|---|
 | probe | `pipeline/probe.py` | Reads duration, fps, resolution, SAR and colour tags (HDR flag). Detects letterbox/pillarbox bars from ~24 frames spread over the movie | ffprobe, ffmpeg |
-| sample | `pipeline/sample.py` | Decodes the movie once at `sample.fps` (default 2), already cropped, scaled to ~512 px wide and tone-mapped to SDR. Every sampled frame becomes a candidate JPEG with cheap metrics (brightness, contrast, sharpness, colourfulness). A colour-histogram jump between consecutive samples starts a new scene | ffmpeg, OpenCV, Pillow |
+| sample | `pipeline/sample.py` | Decodes the movie once at `sample.fps` (default 2), already cropped, scaled to ~512 px wide and tone-mapped to SDR. Every sampled frame becomes a candidate JPEG with cheap metrics (brightness, contrast, sharpness, colourfulness). A colour-histogram jump between consecutive samples starts a new shot | ffmpeg, OpenCV, Pillow |
 | filter | `pipeline/filter.py` | Rejects black, blown-out, flat (fades), blurry and text-on-black (credits) frames by thresholding the stored metrics. Instant | numpy |
 | score | `pipeline/score.py` | Computes CLIP ViT-L/14 embeddings in GPU batches, then runs the Scorers: LAION aesthetic MLP on the embeddings, and sharpness, exposure and colourfulness from the metrics | torch (CUDA), open_clip |
 | select | `pipeline/select.py` | Combines scorer outputs with config weights and chooses the final frames (see below) | numpy |
@@ -30,9 +30,9 @@ without touching the GPU, and the report can show scores for rejected frames.
 A 50 GB 4K HEVC remux is the target, so decoding is the expensive part. One ffmpeg
 filter graph (`fps → crop → scale → tone map → rgb24`) piped into Python handles
 dropping frames, letterbox crop, anamorphic pixels and HDR in a single pass. That's
-why scene cuts are detected on the 2 fps samples rather than with a separate
+why shot cuts are detected on the 2 fps samples rather than with a separate
 full-rate PySceneDetect pass. Cuts land to the nearest sample (±0.5 s), which is
-enough to cap picks per scene.
+enough to cap picks per shot.
 
 Measured on a synthetic 4K 10-bit HDR HEVC clip (many-core CPU, RTX 3080):
 sampling runs at ~15× realtime in software (about 12 minutes for a 3-hour film), and
@@ -56,9 +56,17 @@ greedy **maximal marginal relevance**: each step picks the eligible candidate wi
 the highest `(1 - diversity) × score − diversity × (max CLIP similarity to frames
 already picked)`. It then blocks candidates that the new pick makes ineligible:
 
-- a near-duplicate (CLIP cosine similarity above `max_similarity`)
+- too similar: CLIP cosine similarity above a threshold that depends on time
+  distance. It is `nearby_similarity` (0.78) right next to the pick and relaxes
+  exponentially (time constant `nearby_seconds`, 120 s) towards `max_similarity`
+  (0.92). One beat of a scene, such as a run of close-ups of the same character in a
+  dialogue, then yields one frame, while that character can still be picked again
+  later in the film. A single fixed threshold can't do both: in practice
+  shot/reverse-shot close-ups sit around 0.8–0.9, and random frame pairs from the
+  same film around 0.7
 - closer in time than `min_spacing_seconds`
-- in a scene that has reached `max_per_scene`
+- in a shot that has reached `max_per_shot`. Shots are the cut detector's unit
+  (median ~2 s); a scene usually spans many of them
 
 The reason each candidate was blocked is stored and shown in the report.
 

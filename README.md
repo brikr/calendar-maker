@@ -58,7 +58,7 @@ its scores and why it was picked, rejected or skipped. Settings live in
 min_sharpness = 20
 
 [select]
-max_per_scene = 1
+max_per_shot = 1
 diversity = 0.4
 weights = { aesthetic = 0.7, sharpness = 0.1, exposure = 0.1, colorfulness = 0.1 }
 ```
@@ -72,7 +72,7 @@ Each stage only re-runs when its own settings change. For example, editing
 probe → sample → filter → score → select → export → (compose) → (pdf)
 ```
 
-1. Split the movie into scenes and sample a few candidate frames from each.
+1. Split the movie into shots and sample a few candidate frames from each.
 2. Throw out the obvious junk: black frames, blur, credits.
 3. Score what's left on the GPU with aesthetic and image-quality models.
 4. Select frames that are good and also different from each other, either a fixed
@@ -83,7 +83,7 @@ See [docs/architecture.md](docs/architecture.md) for details.
 ## Roadmap
 
 - [x] Project bootstrap
-- [x] Probe and sample (scene detection, candidate extraction, HDR tone mapping)
+- [x] Probe and sample (shot detection, candidate extraction, HDR tone mapping)
 - [x] Filters and cheap scorers (blur, exposure, colorfulness, letterbox)
 - [x] CLIP aesthetic scorer
 - [x] Selection with diversity (count and all-good modes)
