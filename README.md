@@ -7,8 +7,8 @@ lit, and varied.
 Everything runs locally. Frame scoring uses ML models (CLIP-based aesthetic scoring)
 on your GPU.
 
-> **Status:** early development. The CLI skeleton exists, but frame picking isn't
-> implemented yet. See the [roadmap](#roadmap).
+> **Status:** early prototype. Frame picking works end to end and is ready for
+> tuning; calendar pages and PDF output come next. See the [roadmap](#roadmap).
 
 ## Requirements
 
@@ -25,7 +25,7 @@ uv run calendar-maker doctor
 
 `doctor` checks that ffmpeg is installed and that torch can see your GPU.
 
-## Usage (planned)
+## Usage
 
 ```bash
 # Pick the best 365 frames
@@ -35,14 +35,36 @@ uv run calendar-maker run movie.mkv -n 365
 uv run calendar-maker run movie.mkv --all-good
 ```
 
-To tune results, run the stages separately. Scores are cached, so re-selecting is
-fast:
+Frames are written to `output/<movie name>/`. The first run downloads the CLIP
+ViT-L/14 weights (~900 MB) to the Hugging Face cache.
+
+### Tuning
+
+Decoding and scoring are cached in `.calmaker/`, so tuning selection is fast:
 
 ```bash
-uv run calendar-maker analyze movie.mkv
-uv run calendar-maker select movie.mkv
-uv run calendar-maker export movie.mkv
+uv run calendar-maker analyze movie.mkv      # slow part, once per movie
+uv run calendar-maker select movie.mkv -n 40 # seconds; writes the HTML report
+uv run calendar-maker export movie.mkv       # full-resolution images of the picks
 ```
+
+`select` prints the path of `report.html`, a contact sheet of every candidate with
+its scores and why it was picked, rejected or skipped. Settings live in
+`src/calendar_maker/config.py`. Override them in `./calmaker.toml` (or pass
+`-c file.toml`):
+
+```toml
+[filter]
+min_sharpness = 20
+
+[select]
+max_per_scene = 1
+diversity = 0.4
+weights = { aesthetic = 0.7, sharpness = 0.1, exposure = 0.1, colorfulness = 0.1 }
+```
+
+Each stage only re-runs when its own settings change. For example, editing
+`[filter]` or `[select]` never re-decodes or re-scores.
 
 ## How it works
 
@@ -61,12 +83,13 @@ See [docs/architecture.md](docs/architecture.md) for details.
 ## Roadmap
 
 - [x] Project bootstrap
-- [ ] Probe and sample (scene detection, candidate extraction)
-- [ ] Filters and cheap scorers (blur, exposure, colorfulness, letterbox)
-- [ ] CLIP aesthetic scorer
-- [ ] Selection with diversity (count and all-good modes)
-- [ ] Full-resolution export
-- [ ] HTML debug report for tuning
+- [x] Probe and sample (scene detection, candidate extraction, HDR tone mapping)
+- [x] Filters and cheap scorers (blur, exposure, colorfulness, letterbox)
+- [x] CLIP aesthetic scorer
+- [x] Selection with diversity (count and all-good modes)
+- [x] Full-resolution export
+- [x] HTML debug report for tuning
+- [ ] Tune heuristics on real movies
 - [ ] Composed calendar pages (date, weekday, caption)
 - [ ] Printable PDF
 

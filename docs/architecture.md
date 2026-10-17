@@ -5,27 +5,62 @@ calendar-maker is a staged pipeline. Each stage writes its results to a per-vide
 re-decode or re-score the movie, which is what makes tuning frame picking fast.
 
 ```
-probe → sample → filter → score → select → export → (compose) → (pdf)
+probe → sample ─┬─ filter ─┬─ select → export → (compose) → (pdf)
+                └─ score ──┘
 ```
+
+Filter and score both read the sampled candidates and don't depend on each other.
+Every candidate is scored, filtered or not, so filter thresholds can be tuned
+without touching the GPU, and the report can show scores for rejected frames.
 
 | Stage | Module | What it does | Main libraries |
 |---|---|---|---|
-| probe | `pipeline/probe.py` | Reads duration, fps, resolution and the HDR flag, and detects letterbox bars | ffprobe / PyAV |
-| sample | `pipeline/sample.py` | Detects scene cuts and picks a few candidate timestamps per shot. Decodes them at reduced resolution | PySceneDetect, PyAV |
-| filter | `pipeline/filter.py` | Cheaply rejects black, faded, blurry, credit and text-heavy frames, and crops letterbox bars | OpenCV, numpy |
-| score | `pipeline/score.py` | Runs Scorers in GPU batches: CLIP embeddings, an aesthetic score (LAION aesthetic MLP on CLIP ViT-L/14), and cheap CV signals (sharpness, colorfulness, exposure). Faces and composition come later | torch (CUDA), open_clip |
-| select | `pipeline/select.py` | Chooses the final frames (see below) | numpy |
-| export | `pipeline/export.py` | Re-decodes the chosen timestamps at full resolution and writes image files | PyAV, Pillow |
+| probe | `pipeline/probe.py` | Reads duration, fps, resolution, SAR and colour tags (HDR flag). Detects letterbox/pillarbox bars from ~24 frames spread over the movie | ffprobe, ffmpeg |
+| sample | `pipeline/sample.py` | Decodes the movie once at `sample.fps` (default 2), already cropped, scaled to ~512 px wide and tone-mapped to SDR. Every sampled frame becomes a candidate JPEG with cheap metrics (brightness, contrast, sharpness, colourfulness). A colour-histogram jump between consecutive samples starts a new scene | ffmpeg, OpenCV, Pillow |
+| filter | `pipeline/filter.py` | Rejects black, blown-out, flat (fades), blurry and text-on-black (credits) frames by thresholding the stored metrics. Instant | numpy |
+| score | `pipeline/score.py` | Computes CLIP ViT-L/14 embeddings in GPU batches, then runs the Scorers: LAION aesthetic MLP on the embeddings, and sharpness, exposure and colourfulness from the metrics | torch (CUDA), open_clip |
+| select | `pipeline/select.py` | Combines scorer outputs with config weights and chooses the final frames (see below) | numpy |
+| export | `pipeline/export.py` | Re-decodes the chosen timestamps at full resolution (cropped, tone-mapped) and writes image files to `output/<video name>/` | ffmpeg, Pillow |
+| report | `report.py` | Writes the HTML contact sheet to the work dir after every selection | — |
 | compose *(later)* | `render/` | Lays out each frame with a date, weekday and optional caption in a page template | Pillow |
 | pdf *(later)* | `render/` | Bundles all pages into one printable PDF | Pillow / reportlab |
 
-## Selection modes
+### Why ffmpeg subprocesses for decoding
 
-Both modes share the same **diversity rules**:
+A 50 GB 4K HEVC remux is the target, so decoding is the expensive part. One ffmpeg
+filter graph (`fps → crop → scale → tone map → rgb24`) piped into Python handles
+dropping frames, letterbox crop, anamorphic pixels and HDR in a single pass. That's
+why scene cuts are detected on the 2 fps samples rather than with a separate
+full-rate PySceneDetect pass. Cuts land to the nearest sample (±0.5 s), which is
+enough to cap picks per scene.
 
-- a cap on frames per scene
-- a minimum time between picks
-- de-duplication by CLIP embedding similarity (maximal marginal relevance)
+Measured on a synthetic 4K 10-bit HDR HEVC clip (many-core CPU, RTX 3080):
+sampling runs at ~15× realtime in software (about 12 minutes for a 3-hour film), and
+CLIP scoring at ~290 frames/s. `-hwaccel cuda` was ~3× *slower* for sampling,
+because every decoded 4K frame is copied back to system memory, so
+`sample.hwaccel` is off by default.
+
+### HDR
+
+When the transfer is PQ or HLG, frames are tone-mapped to BT.709 with
+`zscale` + `tonemap` (Hable by default) before anything sees them. The source
+colour tags are passed to zscale explicitly, since it can't infer them after other
+filters run. Without this, CLIP and every metric see a washed-out image. Dolby
+Vision profile 5 (no HDR10 base layer) is flagged as a warning, because its colours
+will be wrong.
+
+## Selection
+
+Combined score = weighted mean of scorer outputs (`select.weights`). Selection is
+greedy **maximal marginal relevance**: each step picks the eligible candidate with
+the highest `(1 - diversity) × score − diversity × (max CLIP similarity to frames
+already picked)`. It then blocks candidates that the new pick makes ineligible:
+
+- a near-duplicate (CLIP cosine similarity above `max_similarity`)
+- closer in time than `min_spacing_seconds`
+- in a scene that has reached `max_per_scene`
+
+The reason each candidate was blocked is stored and shown in the report.
 
 The two modes:
 
@@ -36,30 +71,45 @@ The two modes:
   quality threshold that also satisfies the diversity rules. The number of frames
   depends on the movie, so a long, visually rich film yields more.
 
+Picks are stored and exported in movie order.
+
 ## Key design points
 
-- **Work dir cache** (`.calmaker/<video-hash>/`): candidates and scores live in a
-  table, and CLIP embeddings in a `.npy` file. Each stage skips work whose inputs
-  haven't changed.
+- **Work dir cache** (`.calmaker/<video-hash>/`): the video hash covers the size plus
+  1 MiB from the start, middle and end, so 50 GB files aren't read in full. Each
+  stage writes `<stage>.json` holding a cache key and its result. The key hashes the
+  stage version, its config section and its upstream keys, so editing `[filter]`
+  re-runs only filter and select. Candidate JPEGs are in `frames/` and CLIP
+  embeddings in `embeddings.npy`. Each scorer has its own key, so changing one
+  scorer's settings or adding a scorer re-runs only that scorer.
+- **Stages only talk through the work dir**: each stage's `run()` loads its inputs
+  with `WorkDir.require()`.
 - **Pluggable scorers**: each scorer implements the `Scorer` protocol in
-  `scorers/base.py`. Selection combines scorer outputs with weights from config, so a
-  new signal needs no pipeline changes.
-- **Config**: `config.py` holds pydantic models with defaults. They are overridden
-  by a TOML file and then by CLI flags.
+  `scorers/base.py` and is listed in `scorers.build_scorers()`. A scorer receives a
+  `FrameBatch` with the pixels, the shared CLIP embeddings and the frame metrics.
+  Selection combines scorer outputs with weights from config, so a new signal needs
+  no pipeline changes.
+- **Config**: `config.py` holds pydantic models with defaults, one section per stage.
+  They are overridden by a TOML file (`-c`, or `./calmaker.toml`) and then by CLI
+  flags.
 - **Device handling**: `device.py` picks CUDA, then MPS, then CPU. Every model loads
   through it.
-- **Debug report** (planned): an HTML contact sheet showing candidates with their
-  per-scorer scores and why each was kept or rejected. This is the main tool for
-  tuning.
+- **Debug report**: `<work dir>/report.html` shows every candidate with its
+  per-scorer scores and why it was picked, rejected or blocked. It has tabs for
+  picks, rejected and blocked frames, sorted by score or time. This is the main tool
+  for tuning.
 
 ## CLI
 
 | Command | Purpose |
 |---|---|
-| `calendar-maker run VIDEO [-n N \| --all-good]` | Runs the full pipeline |
-| `calendar-maker analyze VIDEO` | Runs probe, sample, filter and score, and caches the results |
-| `calendar-maker select VIDEO` | Re-runs selection from the cached scores |
-| `calendar-maker export VIDEO` | Writes the selected frames at full resolution |
-| `calendar-maker doctor` | Checks ffmpeg and the GPU stack |
+| `calendar-maker run VIDEO [-n N \| --all-good \| --min-score X]` | Runs the full pipeline |
+| `calendar-maker analyze VIDEO` | Runs probe, sample and score, and caches the results |
+| `calendar-maker select VIDEO [-n N \| --all-good \| --min-score X]` | Filters and selects from the cached analysis, and writes the report. Re-runs analysis stages only if their settings changed |
+| `calendar-maker export VIDEO` | Writes the last selection at full resolution |
+| `calendar-maker doctor` | Checks ffmpeg (including HDR filters) and the GPU stack |
+
+`analyze`, `run` and `export` take `--force` to ignore the cache. Every command except
+`doctor` takes `-c/--config`.
 
 `calmaker` is a short alias for `calendar-maker`.
