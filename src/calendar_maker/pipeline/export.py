@@ -57,11 +57,7 @@ def run(
             (Path(previous.dir) / f.file).unlink(missing_ok=True)
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    # Full resolution, except anamorphic sources are stretched to square pixels.
-    size = probe.display_size(round(probe.crop.w * probe.sar)) if probe.sar != 1 else None
-    filters = build_filters(
-        crop=probe.crop.to_crop(), size=size, hdr=probe.hdr_info, tonemap=cfg.sample.tonemap
-    )
+    filters = full_res_filters(probe, cfg)
     ec = cfg.export
 
     def write(item: tuple[int, Pick]) -> ExportedFrame:
@@ -89,6 +85,17 @@ def run(
     result = ExportResult(dir=str(out_dir), frames=frames)
     wd.save(STAGE, key, result)
     return result
+
+
+def full_res_filters(probe: ProbeResult, cfg: Config) -> str:
+    """ffmpeg filters for a full-resolution still: letterbox cropped and tone-mapped.
+
+    Anamorphic sources are stretched to square pixels; nothing else is resized.
+    """
+    size = probe.display_size(round(probe.crop.w * probe.sar)) if probe.sar != 1 else None
+    return build_filters(
+        crop=probe.crop.to_crop(), size=size, hdr=probe.hdr_info, tonemap=cfg.sample.tonemap
+    )
 
 
 def _timestamp(t: float) -> str:

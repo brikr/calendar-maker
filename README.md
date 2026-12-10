@@ -8,7 +8,8 @@ Everything runs locally. Frame scoring uses ML models (CLIP-based aesthetic scor
 on your GPU.
 
 > **Status:** early prototype. Frame picking works end to end and is ready for
-> tuning; calendar pages and PDF output come next. See the [roadmap](#roadmap).
+> tuning. Calendars can be published as a static website; printable pages come
+> next. See the [roadmap](#roadmap).
 
 ## Requirements
 
@@ -77,10 +78,37 @@ This prints each pair's CLIP similarity, how far apart the frames are, and the
 duplicate threshold at that distance under your current config. It also shows the
 `nearby_similarity` value that would flip the verdict.
 
+### Calendar website
+
+A calendar can be built as a static website that shows one frame a day, for example
+on a tablet in kiosk mode. It goes through every frame before repeating, so 100
+frames last 100 days and 546 last 546 days.
+
+1. In the report, select the frames you want with **☆ Select**, or click **Select
+   picks**, then click **Copy YAML**. Do this for each movie.
+2. Paste the entries under `sources:` in a calendar file. See
+   [docs/calendar.example.yaml](docs/calendar.example.yaml) for every option,
+   including the templates (`default` puts the date below the frame, `overlay` on
+   top of it), rotation order, start date and overnight sleep.
+3. Build it:
+
+```bash
+uv run calendar-maker site calendar.yaml
+```
+
+The output (by default `output/site/`) is plain files: open `index.html` directly,
+or upload the folder to any static host, such as `vercel deploy output/site` or Netlify.
+Add `?date=2027-03-14` to the URL to preview a day, or use the arrow keys (or swipe)
+to step through days. Images aren't cropped; the template crops them with CSS to fit
+the screen.
+
+The site keeps search engines out, but anyone with the link can see it, so don't
+share the URL if the frames come from movies you don't own the rights to.
+
 ## How it works
 
 ```
-probe → sample → filter → score → select → export → (compose) → (pdf)
+probe → sample → filter → score → select → export | site | (compose → pdf)
 ```
 
 1. Split the movie into shots and sample a few candidate frames from each.
@@ -101,6 +129,7 @@ See [docs/architecture.md](docs/architecture.md) for details.
 - [x] Full-resolution export
 - [x] HTML debug report for tuning
 - [ ] Tune heuristics on real movies
+- [x] Static calendar website with templates, chosen in the report
 - [ ] Composed calendar pages (date, weekday, caption)
 - [ ] Printable PDF
 

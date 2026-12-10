@@ -1,0 +1,45 @@
+# An example calendar file. Build it with:
+#
+#   uv run calendar-maker site docs/calendar.example.yaml
+#
+# Relative paths (videos, output, a template dir) are resolved against this file's
+# directory.
+
+title: Movie Calendar
+
+# A built-in template ("default": date below the frame, "overlay": date over the
+# frame) or a path to your own template directory.
+template: default
+options:
+  fit: cover          # cover: fill and crop with CSS; contain: show the whole frame
+  accent: "#c0392b"   # weekend colour
+
+# The day the first frame shows. Leave it out to keep the start of the site already
+# in `output` (or today, for a new site).
+start: 2027-01-01
+
+# "shuffle" mixes all frames in a fixed random order; "movie" shows them in film
+# order, one movie after another. Every frame is shown once before repeating.
+order: shuffle
+seed: 1
+
+locale: en-US                 # date language and format; default: the device's
+sleep: ["23:00", "07:00"]     # blank the screen overnight (device's local time)
+
+output: ../output/site
+images:
+  widths: [1280, 1920]        # the browser picks one per screen; never upscaled
+  quality: 85
+
+sources:
+  # Paste entries from the report's "Copy YAML" button here.
+  - video: "../samples/First Movie (2001).mkv"
+    label: The First Movie
+    frames:
+      - "1:26:48.5"
+      # The long form sets where CSS cropping centres (x, y from 0 to 1) and a caption.
+      - {t: "0:14:18", focus: [0.35, 0.4], caption: "Opening night"}
+
+  # Or use every frame of the movie's last `select` run.
+  - video: "../samples/Second Movie (2003).mkv"
+    frames: picks

@@ -1,0 +1,93 @@
+/* default: a page-a-day calendar page. The frame fills the top, and the date sits on a
+   strip of paper below it. */
+:root {
+  --paper: #f7f4ec;
+  --ink: #23211d;
+  --muted: #77736a;
+  --accent: #c0392b;
+  --rule: #d9d3c4;
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: "Helvetica Neue", Roboto, "Noto Sans", Arial, sans-serif;
+  overflow: hidden;
+}
+
+.page {
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  padding: max(2.2vmin, env(safe-area-inset-top)) max(2.2vmin, env(safe-area-inset-right))
+    0 max(2.2vmin, env(safe-area-inset-left));
+}
+
+.photo {
+  flex: 1 1 auto;
+  min-height: 0;
+  background: #111;
+  overflow: hidden;
+}
+.photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: var(--fit);
+  transition: opacity 0.6s ease;
+}
+.photo img.cal-loading { opacity: 0; }
+
+.date {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 3vmin;
+  padding: 2.2vmin 1vmin max(2.6vmin, env(safe-area-inset-bottom));
+  border-bottom: 1px solid var(--rule);
+}
+.day {
+  font-family: Georgia, "Noto Serif", "Times New Roman", serif;
+  font-size: 15vmin;
+  font-weight: 700;
+  line-height: 0.85;
+  min-width: 1.15em;
+  text-align: center;
+  font-variant-numeric: lining-nums;
+}
+.when { line-height: 1.15; }
+.weekday {
+  font-size: 4.6vmin;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.month { font-size: 3.4vmin; color: var(--muted); }
+html[data-weekend] .day,
+html[data-weekend] .weekday { color: var(--accent); }
+
+.credit {
+  margin-left: auto;
+  max-width: 45%;
+  text-align: right;
+  line-height: 1.3;
+}
+.caption { font-size: 3vmin; font-style: italic; }
+.source { font-size: 2.4vmin; color: var(--muted); }
+
+/* Portrait screens: stack the date under the day number. */
+@media (orientation: portrait) {
+  .day { font-size: 18vmin; }
+  .weekday { font-size: 5.5vmin; }
+  .month { font-size: 4vmin; }
+}
+
+/* Someone is swiping through other days. */
+html[data-browsing] .date { background: rgb(0 0 0 / 0.05); }
+
+/* Night: blank the screen. */
+html[data-asleep] body { background: #000; }
+html[data-asleep] .page { visibility: hidden; }

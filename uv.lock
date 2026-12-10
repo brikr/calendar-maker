@@ -65,11 +65,13 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "av" },
+    { name = "jinja2" },
     { name = "numpy" },
     { name = "open-clip-torch" },
     { name = "opencv-python-headless" },
     { name = "pillow" },
     { name = "pydantic" },
+    { name = "pyyaml" },
     { name = "scenedetect" },
     { name = "torch" },
     { name = "torchvision" },
@@ -86,11 +88,13 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "av", specifier = ">=14" },
+    { name = "jinja2", specifier = ">=3.1.6" },
     { name = "numpy", specifier = ">=2" },
     { name = "open-clip-torch", specifier = ">=2.32" },
     { name = "opencv-python-headless", specifier = ">=4.11" },
     { name = "pillow", specifier = ">=11" },
     { name = "pydantic", specifier = ">=2.11" },
+    { name = "pyyaml", specifier = ">=6.0.3" },
     { name = "scenedetect", specifier = ">=0.6.6" },
     { name = "torch", specifier = ">=2.8", index = "https://download.pytorch.org/whl/cu128" },
     { name = "torchvision", specifier = ">=0.23", index = "https://download.pytorch.org/whl/cu128" },

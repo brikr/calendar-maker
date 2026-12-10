@@ -1,1 +1,1 @@
-"""Calendar page composition and PDF output (not yet implemented)."""
+"""Turning chosen frames into a finished calendar: the static site (`site.py`)."""

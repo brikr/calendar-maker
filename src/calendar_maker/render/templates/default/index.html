@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="{{ lang }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>{{ title }}</title>
+<link rel="stylesheet" href="style.css">
+{#- Options: fit (cover | contain), accent (weekend colour), paper, ink. #}
+<style>
+:root {
+  --fit: {{ options.fit | default("cover") }};
+  {%- if options.accent %} --accent: {{ options.accent }};{% endif %}
+  {%- if options.paper %} --paper: {{ options.paper }};{% endif %}
+  {%- if options.ink %} --ink: {{ options.ink }};{% endif %}
+}
+</style>
+</head>
+<body>
+<main class="page">
+  <div class="photo"><img data-cal="image" alt=""></div>
+  <footer class="date">
+    <div class="day" data-cal="day"></div>
+    <div class="when">
+      <div class="weekday" data-cal="weekday"></div>
+      <div class="month"><span data-cal="month"></span> <span data-cal="year"></span></div>
+    </div>
+    <div class="credit">
+      <div class="caption" data-cal="caption"></div>
+      <div class="source" data-cal="source"></div>
+    </div>
+  </footer>
+</main>
+{{ calendar }}
+</body>
+</html>

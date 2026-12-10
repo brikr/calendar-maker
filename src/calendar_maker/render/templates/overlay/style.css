@@ -1,0 +1,81 @@
+/* overlay: the frame fills the whole screen and the date sits on top of it. */
+:root {
+  --accent: #ff8a7a;
+  --pad: max(4vmin, env(safe-area-inset-left));
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: #000;
+  color: #fff;
+  font-family: "Helvetica Neue", Roboto, "Noto Sans", Arial, sans-serif;
+  overflow: hidden;
+}
+
+.photo {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: var(--fit);
+  transition: opacity 0.8s ease;
+}
+.photo.cal-loading { opacity: 0; }
+
+/* Darkens the corner behind the text so it reads on bright frames. */
+.shade {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse 70% 55% at var(--shade-at, 0% 100%), rgb(0 0 0 / 0.55), transparent 70%);
+}
+
+.date {
+  position: fixed;
+  display: flex;
+  align-items: center;
+  gap: 2.5vmin;
+  text-shadow: 0 0.3vmin 1.6vmin rgb(0 0 0 / 0.6);
+}
+.day {
+  font-family: Georgia, "Noto Serif", "Times New Roman", serif;
+  font-size: 17vmin;
+  font-weight: 700;
+  line-height: 0.85;
+}
+.when { line-height: 1.15; }
+.weekday {
+  font-size: 4.8vmin;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.month { font-size: 3.6vmin; opacity: 0.85; }
+html[data-weekend] .day,
+html[data-weekend] .weekday { color: var(--accent); }
+
+.credit {
+  position: fixed;
+  font-size: 2.3vmin;
+  opacity: 0.75;
+  text-shadow: 0 0.2vmin 1vmin rgb(0 0 0 / 0.7);
+}
+.credit .caption { font-style: italic; }
+.credit .caption:not([hidden]) + .source::before { content: " · "; }
+
+/* Corners: the date goes in the chosen one, the credit in the opposite one. */
+.corner-bottom-left .date { left: var(--pad); bottom: var(--pad); }
+.corner-bottom-left .credit { right: var(--pad); top: var(--pad); }
+.corner-bottom-left .shade { --shade-at: 0% 100%; }
+.corner-bottom-right .date { right: var(--pad); bottom: var(--pad); flex-direction: row-reverse; text-align: right; }
+.corner-bottom-right .credit { left: var(--pad); top: var(--pad); }
+.corner-bottom-right .shade { --shade-at: 100% 100%; }
+.corner-top-left .date { left: var(--pad); top: var(--pad); }
+.corner-top-left .credit { right: var(--pad); bottom: var(--pad); }
+.corner-top-left .shade { --shade-at: 0% 0%; }
+.corner-top-right .date { right: var(--pad); top: var(--pad); flex-direction: row-reverse; text-align: right; }
+.corner-top-right .credit { left: var(--pad); bottom: var(--pad); }
+.corner-top-right .shade { --shade-at: 100% 0%; }
+
+html[data-asleep] body > * { visibility: hidden; }

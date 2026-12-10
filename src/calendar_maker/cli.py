@@ -197,6 +197,49 @@ def export(video: VideoArg, config: ConfigOpt = None, force: ForceOpt = False) -
 
 
 @app.command()
+def site(
+    calendar: Annotated[
+        Path,
+        typer.Argument(exists=True, dir_okay=False, help="Calendar file (YAML)."),
+    ],
+    output: Annotated[
+        Path | None,
+        typer.Option("--output", "-o", help="Write the site here instead of the file's `output`."),
+    ] = None,
+    config: ConfigOpt = None,
+    force: Annotated[
+        bool, typer.Option("--force", help="Regenerate every image, even if it looks current.")
+    ] = False,
+) -> None:
+    """Build the static calendar website described by a CALENDAR file.
+
+    The site shows one frame a day and cycles through every frame before repeating.
+    Copy frame lists for the file from the report's "Selected" tab.
+    """
+    from calendar_maker.config import load_calendar, load_config
+    from calendar_maker.progress import console
+    from calendar_maker.render import site as site_render
+
+    def go() -> None:
+        cal = load_calendar(calendar)
+        if output is not None:
+            cal.output = output.resolve()
+        cfg = load_config(config)
+        result = site_render.build(cal, cfg, force=force)
+        days = result.frames
+        console.print(
+            f"site: {days} frames ({result.images_written} new) with template "
+            f"[bold]{Path(result.template).name}[/], starting {result.start.isoformat()}; "
+            f"repeats every {days} day{'s' if days != 1 else ''}"
+        )
+        index = Path(result.dir) / "index.html"
+        console.print(f"open: {index}")
+        console.print(f"preview a day: {index}?date=2027-01-01  (arrow keys step through days)")
+
+    _guard(go)
+
+
+@app.command()
 def similarity(
     video: VideoArg,
     frames: Annotated[
